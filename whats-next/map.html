@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's next NYC · Help near me</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+/* Colours and type follow the team's intake design: dark panel, Geist text, Newsreader headline, blue accent. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:15px/1.4 Geist,system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f4f2;background:#0f1115;display:flex}
+aside{width:400px;max-width:42vw;height:100%;display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,.07);background:radial-gradient(120% 80% at 20% 0%,#1a1e25 0%,#12151a 55%,#0f1115 100%)}
+.head{padding:20px 22px 14px}
+.head b{font-size:12px;font-weight:500;letter-spacing:.3em;text-transform:uppercase;color:#fff}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:30px;line-height:1.1;margin-top:10px;letter-spacing:-.01em}
+.head p{color:rgba(244,244,242,.62);font-size:13px;margin-top:8px}
+form{display:flex;gap:8px;margin-top:14px}
+input{flex:1;min-width:0;font:15px Geist,system-ui,sans-serif;color:#f4f4f2;padding:11px 16px;border:1px solid rgba(255,255,255,.14);border-radius:99px;background:rgba(255,255,255,.04);outline:none}
+input:focus{border-color:#3b86ee}
+button{font:600 14px Geist,system-ui,sans-serif;color:#fff;background:#0b65d0;border:0;border-radius:99px;padding:0 18px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.again{background:none;color:#8ab8f5;padding:0;font-size:12px;font-weight:400;text-decoration:underline;margin-top:10px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 22px 12px}
+.cat{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:9px 11px;cursor:pointer;user-select:none}
+.cat.off{opacity:.4}
+.cat .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+.cat .name{font-weight:500;font-size:13px}
+.cat .st{display:block;font-size:12px;color:rgba(244,244,242,.6);margin-top:2px}
+.live{margin:0 22px 12px;border:1px solid rgba(59,134,238,.45);background:rgba(11,101,208,.12);border-radius:14px;padding:9px 11px;font-size:12px;min-height:78px}
+.live .t{font-weight:600;color:#8ab8f5;margin-bottom:4px}
+.live div.l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(244,244,242,.75);line-height:1.5}
+#list{flex:1;overflow-y:auto;padding:0 22px 14px}
+.row{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer;border-left:5px solid #888}
+.row:hover{background:rgba(255,255,255,.07)}
+.row b{font-size:14px;font-weight:500}
+.row .m{font-size:12px;color:rgba(244,244,242,.6)}
+.row .nomap{font-size:11px;color:#f0b35c}
+.err{background:rgba(220,70,40,.14);border:1px solid rgba(220,70,40,.5);color:#ffb4a2;border-radius:12px;padding:8px 10px;font-size:13px;margin-bottom:8px}
+footer{font-size:11px;color:rgba(244,244,242,.45);padding:9px 22px;border-top:1px solid rgba(255,255,255,.07)}
+#map{flex:1;height:100%;background:#0f1115}
+/* OpenStreetMap's standard tiles, darkened in the browser to fit the design */
+.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.9) contrast(.9) saturate(.5)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1a1e25;color:#f4f4f2}
+.leaflet-popup-content{font-family:Geist,system-ui,sans-serif}
+.pop b{font-size:14px;font-weight:600}
+.pop p{margin:4px 0 0;font-size:13px}
+.pop a{color:#8ab8f5}
+.pop .tag{display:inline-block;font-size:11px;font-weight:600;color:#fff;border-radius:99px;padding:1px 8px;margin-bottom:4px}
+.pop .warn{color:#f0b35c;font-size:12px}
+@media (max-width:760px){body{flex-direction:column-reverse}aside{width:100%;max-width:none;height:56%;border-right:0;border-top:1px solid rgba(255,255,255,.07)}#map{height:44%}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="head">
+    <b>NYC · Unemployed</b>
+    <h1>Help near you, found live.</h1>
+    <p>Claude searches official NYC sites with Tavily, four searches at once, and pins what it finds.</p>
+    <form id="form">
+      <input id="area" value="Jackson Heights, Queens" aria-label="Neighborhood or ZIP code" placeholder="Neighborhood or ZIP code">
+      <button id="go">Find help</button>
+    </form>
+    <button class="again" id="fresh" type="button" hidden>Search again from scratch</button>
+  </div>
+  <div class="cats" id="cats"></div>
+  <div class="live"><div class="t">Tavily, live</div><div id="ticker"></div></div>
+  <div id="list"></div>
+  <footer>Places found by web search are leads: call before you go. Hours change.</footer>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const COLORS = {food: '#ff8a3d', benefits: '#3ecf8e', jobs: '#3b86ee', health: '#e06bd0'};
+const TOOL = {tavily_search: 'Search', tavily_extract: 'Extract', tavily_map: 'Map', tavily_crawl: 'Crawl'};
+const $ = id => document.getElementById(id);
+const map = L.map('map').setView([40.7128, -73.94], 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+let cats = [], layers = {}, bounds = [], state = {};
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u || ''; } }
+function link(u) { return /^https?:\/\//.test(u || '') ? u : null; }
+
+function popup(row, cat) {
+  const box = el('div', 'pop');
+  const tag = el('span', 'tag', cat.label); tag.style.background = COLORS[cat.key]; box.appendChild(tag);
+  box.appendChild(el('div')).appendChild(el('b', '', row.name));
+  for (const k of ['address', 'hours']) if (row[k]) box.appendChild(el('p', '', row[k]));
+  if (row.phone) { const p = el('p'); const a = el('a', '', row.phone); a.href = 'tel:' + row.phone.replace(/[^\d+]/g, ''); p.appendChild(a); box.appendChild(p); }
+  if (row.note) box.appendChild(el('p', '', row.note));
+  box.appendChild(el('p', 'warn', 'Call before you go.'));
+  if (link(row.source_url)) { const p = el('p'); const a = el('a', '', 'Source: ' + host(row.source_url)); a.href = row.source_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.appendChild(a); box.appendChild(p); }
+  return box;
+}
+
+function setStatus(key, text) { state[key].st.textContent = text; }
+
+function addPlaces(ev) {
+  const cat = cats.find(c => c.key === ev.category);
+  let pinned = 0;
+  for (const row of ev.rows) {
+    const card = el('div', 'row'); card.style.borderLeftColor = COLORS[cat.key]; card.dataset.cat = cat.key;
+    card.appendChild(el('b', '', row.name));
+    card.appendChild(el('div', 'm', [row.address, row.hours].filter(Boolean).join(' · ')));
+    if (row.lat != null) {
+      const marker = L.circleMarker([row.lat, row.lng], {radius: 9, color: '#0f1115', weight: 2, fillColor: COLORS[cat.key], fillOpacity: .95});
+      marker.bindPopup(popup(row, cat), {maxWidth: 280}).addTo(layers[cat.key]);
+      bounds.push([row.lat, row.lng]); pinned++;
+      card.onclick = () => { map.setView([row.lat, row.lng], 16); marker.openPopup(); };
+    } else {
+      card.appendChild(el('div', 'nomap', row.address ? 'Address not found on the map' : 'No street address found'));
+    }
+    $('list').appendChild(card);
+  }
+  state[cat.key].done = true;
+  setStatus(cat.key, pinned + ' on the map' + (ev.rows.length > pinned ? ', ' + (ev.rows.length - pinned) + ' in the list' : '') + (ev.saved ? ' · saved ' + ev.found_at.slice(11) : ''));
+  if (bounds.length) map.fitBounds(bounds, {padding: [50, 50], maxZoom: 15, animate: false});
+}
+
+function tick(ev) {
+  const cat = cats.find(c => c.key === ev.category);
+  const i = ev.input || {};
+  const what = ev.name === 'tavily_search' ? (i.query || '') : ev.name === 'tavily_extract' ? (i.urls || []).map(host).join(', ') : host(i.url);
+  const line = el('div', 'l', (TOOL[ev.name] || ev.name) + ' · ' + cat.label + ' · ' + what);
+  const t = $('ticker'); t.appendChild(line);
+  while (t.children.length > 3) t.removeChild(t.firstChild);
+  state[cat.key].calls++;
+  if (!state[cat.key].done) setStatus(cat.key, 'Searching… ' + state[cat.key].calls + ' Tavily calls');
+}
+
+async function run(fresh) {
+  const area = $('area').value.trim();
+  if (!area) return;
+  $('go').disabled = true; $('fresh').hidden = true;
+  $('list').textContent = ''; $('ticker').textContent = ''; bounds = [];
+  for (const c of cats) { layers[c.key].clearLayers(); state[c.key].calls = 0; state[c.key].done = false; setStatus(c.key, 'Searching…'); }
+  try {
+    const res = await fetch('/places', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({area, fresh})});
+    if (!res.ok || !res.body) throw new Error('The server answered ' + res.status + '.');
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let pending = '';
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      pending += dec.decode(value, {stream: true});
+      let nl;
+      while ((nl = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, nl); pending = pending.slice(nl + 1);
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === 'tool') tick(ev);
+        else if (ev.type === 'places') addPlaces(ev);
+        else if (ev.type === 'category_done') { if (!state[ev.category].done) setStatus(ev.category, 'Nothing found'); }
+        else if (ev.type === 'error') { $('list').prepend(el('div', 'err', ev.message)); if (ev.category) { state[ev.category].done = true; setStatus(ev.category, 'Search failed'); } }
+      }
+    }
+  } catch (e) {
+    $('list').prepend(el('div', 'err', 'Could not reach the app: ' + e.message));
+  }
+  $('go').disabled = false; $('fresh').hidden = false;
+}
+
+fetch('/categories').then(r => r.json()).then(data => {
+  cats = data.categories;
+  for (const c of cats) {
+    layers[c.key] = L.layerGroup().addTo(map);
+    const box = el('div', 'cat');
+    const dot = el('span', 'dot'); dot.style.background = COLORS[c.key];
+    const name = el('span', 'name', c.label);
+    const st = el('span', 'st', 'Not searched yet');
+    box.append(dot, name, st);
+    box.onclick = () => {
+      const off = box.classList.toggle('off');
+      if (off) map.removeLayer(layers[c.key]); else map.addLayer(layers[c.key]);
+      document.querySelectorAll('.row[data-cat="' + c.key + '"]').forEach(r => r.hidden = off);
+    };
+    $('cats').appendChild(box);
+    state[c.key] = {st, calls: 0, done: false};
+  }
+  if (startArea) run(false);
+});
+const params = new URLSearchParams(location.search);
+const startArea = params.get('area') || params.get('borough');
+if (startArea) $('area').value = startArea;
+$('form').addEventListener('submit', e => { e.preventDefault(); if (!$('go').disabled) run(false); });
+$('fresh').addEventListener('click', () => run(true));
+</script>
+</body>
+</html>
